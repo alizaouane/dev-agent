@@ -41,8 +41,9 @@ name: dev-agent · pr-autopilot
 #
 # WHAT IT WILL AND WILL NOT TOUCH
 #   Only branches matching a dev-agent-owned shape (`isDevAgentBranch` in
-#   lib/pr-blockers.ts): the implement branches and the spec doc branches.
-#   Never a human's branch. Never a draft — a draft is a deliberate "not yet".
+#   lib/pr-blockers.ts): the implement branches and the spec doc branches,
+#   plus any PR a human labelled `autopilot` (`isInAutopilotScope`). Never an
+#   unlabelled human branch. Never a draft — a draft is a deliberate "not yet".
 #   Never a PR labelled `autopilot:off`.
 #
 # COST

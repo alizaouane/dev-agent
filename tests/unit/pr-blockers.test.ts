@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import {
+  AUTOPILOT_LABEL,
   isDevAgentBranch,
+  isInAutopilotScope,
   selectActionable,
   staleBotReviews,
   triagePullRequest,
@@ -212,6 +214,27 @@ describe('triagePullRequest', () => {
   });
 });
 
+describe('isInAutopilotScope', () => {
+  // A human opts a branch in with the `autopilot` label (CI cost round 2, Task 9). Breaker:
+  // drop the label clause -> the labelled human branch is out of scope and case 2 goes red.
+  it('accepts a dev-agent branch with no label', () => {
+    expect(isInAutopilotScope('feat/dev-agent-issue-42', [])).toBe(true);
+  });
+
+  it('accepts a human branch labelled autopilot', () => {
+    expect(AUTOPILOT_LABEL).toBe('autopilot');
+    expect(isInAutopilotScope('feat/human-work', ['autopilot'])).toBe(true);
+  });
+
+  it('rejects a human branch without the label', () => {
+    expect(isInAutopilotScope('feat/human-work', [])).toBe(false);
+  });
+
+  it('autopilot:off is not the opt-in label (it is still honoured by triage)', () => {
+    expect(isInAutopilotScope('feat/human-work', ['autopilot:off'])).toBe(false);
+  });
+});
+
 describe('selectActionable', () => {
   it('picks only dev-agent branches that need an agent', () => {
     const out = selectActionable([
@@ -227,6 +250,13 @@ describe('selectActionable', () => {
       pr({ number: 5, checks: [{ name: 'test', conclusion: null }] }),
     ]);
     expect(out.map((t) => t.number)).toEqual([1, 4]);
+  });
+
+  it('also picks a human branch the owner labelled autopilot', () => {
+    const out = selectActionable([
+      pr({ number: 7, headRefName: 'feat/human-work', labels: ['autopilot'], checks: [{ name: 't', conclusion: 'FAILURE' }] }),
+    ]);
+    expect(out.map((t) => t.number)).toEqual([7]);
   });
 
   it('returns nothing when every PR is clean', () => {

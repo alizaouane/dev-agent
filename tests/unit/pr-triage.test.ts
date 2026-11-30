@@ -593,6 +593,17 @@ describe('runTriage wakes the fixer by workflow dispatch', () => {
     expect(calls.comments[0].body).not.toContain('@claude');
   });
 
+  it('wakes the fixer for a human branch labelled autopilot, and skips it unlabelled', () => {
+    // CI cost round 2, Task 9. Breaker: in runTriage's loop use
+    // `isDevAgentBranch(raw.headRefName)` again — the labelled PR is skipped and this goes red.
+    const human = { ...blockedPr, number: 50, headRefName: 'feat/human-work' };
+    const labelled = { ...human, number: 51, labels: [{ name: 'autopilot' }] };
+    const { effects, calls } = fakes({ readOpenPullRequests: () => [human, labelled] });
+    const report = runTriage(REPO, { effects });
+    expect(calls.dispatched).toEqual([[REPO, 51, DEFAULT_FIXER_WORKFLOW]]);
+    expect(report.woken).toEqual([51]);
+  });
+
   it('dispatches the wrapper the caller named', () => {
     const { effects, calls } = fakes();
     runTriage(REPO, { effects, fixerWorkflow: 'my-fixer.yaml' });

@@ -55,7 +55,7 @@ import {
   AUTOPILOT_AUTHORS,
   READY_LABEL,
   alreadyAnnouncedReady,
-  isDevAgentBranch,
+  isInAutopilotScope,
   isReadyToMerge,
   priorSignatures,
   renderReadyComment,
@@ -515,9 +515,10 @@ export function runTriage(
     }
   };
   for (const raw of prs) {
-    // Skip the thread query for branches we would never act on — it is the
-    // expensive call in this sweep and most open PRs are not ours.
-    if (!isDevAgentBranch(raw.headRefName)) continue;
+    // Skip the thread query for PRs we would never act on (not a dev-agent branch and not
+    // labelled `autopilot`) — it is the expensive call in this sweep and most open PRs are not ours.
+    const rawLabels = (raw.labels ?? []).map((l) => l.name ?? '').filter((n) => n !== '');
+    if (!isInAutopilotScope(raw.headRefName, rawLabels)) continue;
     const state = toPullRequestState(raw, countUnresolvedThreads(repo, raw.number));
     const triage = triagePullRequest(state);
     const ready = isReadyToMerge(triage, state.checks.length);
