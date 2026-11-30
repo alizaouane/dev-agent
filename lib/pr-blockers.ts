@@ -134,6 +134,22 @@ export function isDevAgentBranch(headRefName: string): boolean {
   return DEV_AGENT_BRANCH_PATTERNS.some((re) => re.test(headRefName));
 }
 
+/** The label a human puts on a PR to let the autopilot fix it (opt-in for non-dev-agent branches). */
+export const AUTOPILOT_LABEL = 'autopilot';
+
+/**
+ * Whether the autopilot may act on a PR: a dev-agent-owned branch, or any branch whose PR a human
+ * explicitly labelled `autopilot`. The label keeps the allowlist rule in `isDevAgentBranch` —
+ * never touch a human's branch unasked — while letting the owner ask.
+ *
+ * @param headRefName - The PR's head branch name.
+ * @param labels - The PR's label names.
+ * @returns True when the autopilot may sweep this PR.
+ */
+export function isInAutopilotScope(headRefName: string, labels: readonly string[]): boolean {
+  return isDevAgentBranch(headRefName) || labels.includes(AUTOPILOT_LABEL);
+}
+
 /**
  * Find every bot review that sits on a commit older than the PR head.
  *
@@ -261,11 +277,12 @@ export function triagePullRequest(pr: PullRequestState): PrTriage {
  * Pick the pull requests a scheduled sweep should act on.
  *
  * @param prs - Every open pull request in the repo.
- * @returns Triage results for dev-agent branches that need an agent, newest last.
+ * @returns Triage results for in-scope PRs (dev-agent branches, or labelled `autopilot`) that
+ *   need an agent, newest last.
  */
 export function selectActionable(prs: PullRequestState[]): PrTriage[] {
   return prs
-    .filter((pr) => isDevAgentBranch(pr.headRefName))
+    .filter((pr) => isInAutopilotScope(pr.headRefName, pr.labels))
     .map(triagePullRequest)
     .filter((t) => t.needsWork);
 }
